@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.0-alpha.4 - 2026-12-13
+
+### Added
+
+- feat(shape): render Devanagari conjuncts with an embedded fallback face ([#3](https://github.com/TrogonEngine/text/pull/3))
+
+[Full comparison](https://github.com/TrogonEngine/text/compare/v0.1.0-alpha.3...v0.1.0-alpha.4)
+
 ## v0.1.0-alpha.3 - 2026-12-13
 
 ### Changed
