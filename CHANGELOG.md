@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.0-alpha.2 - 2026-12-13
+
+### Changed
+
+- Use the renamed TrogonEngine/gpu fork ([#1](https://github.com/TrogonEngine/text/pull/1))
+
+[Full comparison](https://github.com/TrogonEngine/text/compare/v0.1.0-alpha.1...v0.1.0-alpha.2)
+
 ## v0.1.0-alpha.1 - 2026-12-13
 
 - Load message catalogs and shape bidirectional text with font fallback and grapheme selection.
