@@ -1,8 +1,8 @@
 // Package fonts embeds the faces used by the shape package.
 // Inter matches the gogpu/ui default face, so Latin
-// text in a shaped line looks like the rest of the UI. Noto Sans Arabic and
-// Noto Sans Hebrew are variable fonts. All four are under the SIL Open Font
-// License 1.1 (OFL.txt); README.md records their provenance.
+// text in a shaped line looks like the rest of the UI. The Noto Sans Arabic,
+// Hebrew and Devanagari faces support variable weights. See OFL.txt
+// and README.md for licenses and provenance.
 package fonts
 
 import _ "embed"
@@ -16,4 +16,6 @@ var (
 	NotoSansArabic []byte
 	//go:embed NotoSansHebrew.ttf
 	NotoSansHebrew []byte
+	//go:embed NotoSansDevanagari.ttf
+	NotoSansDevanagari []byte
 )
