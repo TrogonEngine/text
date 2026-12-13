@@ -18,6 +18,7 @@ func TestEmbeddedCoverage(t *testing.T) {
 		{"Inter Regular", fonts.InterRegular, "SãoPaulo"},
 		{"Inter Bold", fonts.InterBold, "SãoPaulo"},
 		{"Noto Sans Arabic", fonts.NotoSansArabic, "مَرْحَبًا"},
+		{"Noto Sans Devanagari", fonts.NotoSansDevanagari, "नमस्तेक्षत्रियहिन्दी"},
 		{"Noto Sans Hebrew", fonts.NotoSansHebrew, "שָׁלוֹם"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

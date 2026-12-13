@@ -262,7 +262,12 @@ func loadFamilies() [2]*family {
 		if i == 1 {
 			latin = fonts.InterBold
 		}
-		out[i] = &family{faces: []*face{load(latin, 0), load(fonts.NotoSansArabic, w), load(fonts.NotoSansHebrew, w)}}
+		out[i] = &family{faces: []*face{
+			load(latin, 0),
+			load(fonts.NotoSansArabic, w),
+			load(fonts.NotoSansHebrew, w),
+			load(fonts.NotoSansDevanagari, w),
+		}}
 	}
 	return out
 }
