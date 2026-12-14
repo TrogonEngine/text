@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"strconv"
@@ -86,17 +87,44 @@ func Load(files fs.FS, locale string, pseudo bool, log *slog.Logger) (*Catalog, 
 	return c, nil
 }
 
+// Limits of a message catalogue, checked before it is read or its
+// entries are kept (blueprint §11, §15.15: shared files have a limits
+// table). A shipped catalogue is far inside them.
+const (
+	MaxCatalogBytes = 4 << 20 // one catalogue file
+	MaxKeys         = 1 << 16 // keys in one catalogue
+	MaxKeyBytes     = 256     // one key
+	MaxMessageBytes = 16 << 10
+)
+
 func read(files fs.FS, path string) (map[string]forms, error) {
-	data, err := fs.ReadFile(files, path)
+	f, err := files.Open(path)
 	if err != nil {
 		return nil, err
+	}
+	defer f.Close()
+	if st, err := f.Stat(); err == nil && st.Size() > MaxCatalogBytes {
+		return nil, fmt.Errorf("%s: %d bytes, over the %d byte limit", path, st.Size(), MaxCatalogBytes)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, MaxCatalogBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > MaxCatalogBytes {
+		return nil, fmt.Errorf("%s: over the %d byte limit", path, MaxCatalogBytes)
 	}
 	var raw map[string]json.RawMessage
 	if err = json.Unmarshal(data, &raw); err != nil || raw == nil || !utf8.Valid(data) {
 		return nil, fmt.Errorf("%s: invalid message catalogue", path)
 	}
+	if len(raw) > MaxKeys {
+		return nil, fmt.Errorf("%s: %d keys, over the %d key limit", path, len(raw), MaxKeys)
+	}
 	out := make(map[string]forms, len(raw))
 	for key, b := range raw {
+		if len(key) > MaxKeyBytes {
+			return nil, fmt.Errorf("%s %.32q: key over the %d byte limit", path, key, MaxKeyBytes)
+		}
 		var f forms
 		var label string
 		if b[0] == '"' && json.Unmarshal(b, &label) == nil {
@@ -115,6 +143,9 @@ func read(files fs.FS, path string) (map[string]forms, error) {
 			}
 			if value == "" {
 				return nil, fmt.Errorf("%s %q: empty %s form", path, key, category)
+			}
+			if len(value) > MaxMessageBytes {
+				return nil, fmt.Errorf("%s %q: %s form over the %d byte limit", path, key, category, MaxMessageBytes)
 			}
 		}
 		out[key] = f
