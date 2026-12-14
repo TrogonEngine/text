@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.0-alpha.6 - 2026-12-14
+
+### Changed
+
+- Pin goffi b20c249, shader 7d50e35, gpu d54f583, platform d0c41e9 ([#5](https://github.com/TrogonEngine/text/pull/5))
+
+[Full comparison](https://github.com/TrogonEngine/text/compare/v0.1.0-alpha.5...v0.1.0-alpha.6)
+
 ## v0.1.0-alpha.5 - 2026-12-14
 
 ### Changed
