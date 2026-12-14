@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.0-alpha.5 - 2026-12-14
+
+### Changed
+
+- Pin the forks at their synced heads ([#4](https://github.com/TrogonEngine/text/pull/4))
+
+[Full comparison](https://github.com/TrogonEngine/text/compare/v0.1.0-alpha.4...v0.1.0-alpha.5)
+
 ## v0.1.0-alpha.4 - 2026-12-13
 
 ### Added
