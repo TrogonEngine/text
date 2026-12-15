@@ -15,4 +15,5 @@ require (
 require (
 	github.com/gogpu/gpucontext v0.32.1 // indirect
 	github.com/gogpu/gputypes v0.9.2 // indirect
+	github.com/trogonengine/gpu v0.0.0-20261215163406-431d74e736a7 // indirect
 )
