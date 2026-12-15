@@ -23,8 +23,8 @@ import (
 	ot "github.com/go-text/typesetting/font/opentype"
 	"github.com/go-text/typesetting/segmenter"
 	"github.com/go-text/typesetting/shaping"
-	"github.com/gogpu/gg"
-	ggtext "github.com/gogpu/gg/text"
+	gg "github.com/trogonengine/canvas"
+	ggtext "github.com/trogonengine/canvas/text"
 	"golang.org/x/image/math/fixed"
 	xbidi "golang.org/x/text/unicode/bidi"
 
