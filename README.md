@@ -2,7 +2,7 @@
 
 Translate messages and lay out text in any direction: Latin, Arabic, Hebrew, Devanagari and CJK, with font fallback, a caret that respects graphemes and rendering to an image.
 
-[Guide](https://trogonengine.github.io/guide/#text) · [All modules](https://trogonengine.github.io/#modules) · [Changelog](CHANGELOG.md)
+[Documentation](https://trogonengine.github.io/docs/text/) · [All modules](https://trogonengine.github.io/docs/#modules) · [Changelog](CHANGELOG.md)
 
 ## Install
 
