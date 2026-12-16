@@ -1,6 +1,16 @@
 # Trogon Text
 
-Format localized messages and lay out bidirectional text for a game or editor. The root package reads JSON catalogs. Import `github.com/trogonengine/text/shape` when you need font fallback, grapheme-aware selection or rendering to an RGBA image.
+Translate messages and lay out text in any direction: Latin, Arabic, Hebrew, Devanagari and CJK, with font fallback, a caret that respects graphemes and rendering to an image.
+
+[Guide](https://trogonengine.github.io/guide/#text) · [All modules](https://trogonengine.github.io/#modules) · [Changelog](CHANGELOG.md)
+
+## Install
+
+```sh
+go get github.com/trogonengine/text@latest
+```
+
+Needs Go 1.27 or later.
 
 ## Lay out a label
 
@@ -22,14 +32,22 @@ func main() {
 
 Keep one shaper per host to reuse its font cache. Caret and selection offsets count UTF-8 bytes. For translated labels, load `en.json` and an optional locale file with `text.Load`, then pass the result of `Catalog.Format` to `Layout`. The [selection test](layout_test.go) demonstrates that flow.
 
+## Translate
+
+The root package reads JSON catalogs. Import `github.com/trogonengine/text/shape` for layout, fallback, selection and rendering.
+
 ## Fonts
 
 Inter Regular and Bold, Noto Sans Arabic, Noto Sans Hebrew and Noto Sans Devanagari are embedded in [fonts](fonts/README.md). Include their [SIL Open Font License and copyright notices](fonts/OFL.txt) when redistributing the fonts. CJK fallback uses a system font. It may be a collection (`.ttc`) or a variable font, and bold text uses its weight axis. The system's preferred sans-serif font comes first, then every font `fc-list` knows. Set `TROGON_CJK_FONT` to a font file to use that one instead.
 
-Run `GOWORK=off go test ./...` from this directory.
+## Test
 
-## Releases
+```sh
+GOWORK=off go test ./...
+```
 
-This module has its own [version](VERSION). A release tag must match that file. The [SDK](https://github.com/TrogonEngine/trogon) tests compatible updates before adopting them. Use the exact version selected in the SDK's go.mod to reproduce a game build.
+## Releases and license
 
-[Changelog](CHANGELOG.md) · [Release policy](https://github.com/TrogonEngine/trogon/blob/main/docs/versions.md)
+Trogon is before 1.0, so a release can change an API or a file format in place. Each module has its own [version](VERSION) and tag. The [SDK](https://github.com/TrogonEngine/trogon) tests updates before it adopts them. See the [release policy](https://github.com/TrogonEngine/trogon/blob/main/docs/versions.md).
+
+No license has been chosen for this module yet.
