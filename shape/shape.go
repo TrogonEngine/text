@@ -23,8 +23,8 @@ import (
 	ot "github.com/go-text/typesetting/font/opentype"
 	"github.com/go-text/typesetting/segmenter"
 	"github.com/go-text/typesetting/shaping"
-	"github.com/gogpu/gg"
-	ggtext "github.com/gogpu/gg/text"
+	gg "github.com/trogonengine/canvas"
+	ggtext "github.com/trogonengine/canvas/text"
 	"golang.org/x/image/math/fixed"
 	xbidi "golang.org/x/text/unicode/bidi"
 
@@ -272,7 +272,10 @@ func loadFamilies() [2]*family {
 	return out
 }
 
-func f26(v fixed.Int26_6) float64 { return float64(v) / 64 }
+// shapeSize is the size, in pixels, that text is shaped at before it is
+// scaled. The shaper rounds its size up to a whole pixel, which would space
+// 11.25 px glyphs for 12 px.
+const shapeSize = 1024
 
 // Layout shapes s as one line at the given pixel size.
 func Layout(s string, size float64, bold bool) *Line {
@@ -345,8 +348,9 @@ func (sh *Shaper) layout(s string, size float64, bold bool) *Line {
 			levels[k] = r.Level
 		}
 	}
+	f26 := func(v fixed.Int26_6) float64 { return float64(v) / 64 * size / shapeSize }
 	fam.last = nil
-	inputs := sh.seg.Split(shaping.Input{Text: runes, RunEnd: len(runes), Direction: dir, Size: fixed.Int26_6(math.Round(size * 64))}, fam)
+	inputs := sh.seg.Split(shaping.Input{Text: runes, RunEnd: len(runes), Direction: dir, Size: fixed.I(shapeSize)}, fam)
 	type shaped struct {
 		out        shaping.Output
 		start, end int

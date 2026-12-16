@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	ggtext "github.com/gogpu/gg/text"
+	ggtext "github.com/trogonengine/canvas/text"
 
 	"github.com/trogonengine/text/fonts"
 )
