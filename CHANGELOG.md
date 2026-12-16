@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.0-alpha.8 - 2026-12-16
+
+### Added
+
+- feat(shape): read CJK fonts from collections and at the text's weight ([#12](https://github.com/TrogonEngine/text/pull/12))
+
+[Full comparison](https://github.com/TrogonEngine/text/compare/v0.1.0-alpha.7...v0.1.0-alpha.8)
+
 ## v0.1.0-alpha.7 - 2026-12-16
 
 ### Added
