@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.1.0-alpha.7 - 2026-12-16
+
+### Added
+
+- feat(shape): report line breaks, and use the trogonengine module paths ([#9](https://github.com/TrogonEngine/text/pull/9))
+- feat(shape): line breaks, our module paths and exact fractional sizes ([#11](https://github.com/TrogonEngine/text/pull/11))
+- feat: catalogue limits and FuzzLoc ([#7](https://github.com/TrogonEngine/text/pull/7))
+
+### Fixed
+
+- fix(shape): keep the advances of fractional sizes ([#10](https://github.com/TrogonEngine/text/pull/10))
+
+[Full comparison](https://github.com/TrogonEngine/text/compare/v0.1.0-alpha.6...v0.1.0-alpha.7)
+
 ## v0.1.0-alpha.6 - 2026-12-14
 
 ### Changed
