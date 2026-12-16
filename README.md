@@ -24,7 +24,7 @@ Keep one shaper per host to reuse its font cache. Caret and selection offsets co
 
 ## Fonts
 
-Inter Regular and Bold, Noto Sans Arabic, Noto Sans Hebrew and Noto Sans Devanagari are embedded in [fonts](fonts/README.md). Include their [SIL Open Font License and copyright notices](fonts/OFL.txt) when redistributing the fonts. CJK fallback uses a system font. Set `TROGON_CJK_FONT` to a single TTF or OTF file for a preferred face, or install fonts discoverable through `fc-list`.
+Inter Regular and Bold, Noto Sans Arabic, Noto Sans Hebrew and Noto Sans Devanagari are embedded in [fonts](fonts/README.md). Include their [SIL Open Font License and copyright notices](fonts/OFL.txt) when redistributing the fonts. CJK fallback uses a system font. It may be a collection (`.ttc`) or a variable font, and bold text uses its weight axis. The system's preferred sans-serif font comes first, then every font `fc-list` knows. Set `TROGON_CJK_FONT` to a font file to use that one instead.
 
 Run `GOWORK=off go test ./...` from this directory.
 
