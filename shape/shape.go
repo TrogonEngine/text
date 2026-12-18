@@ -212,9 +212,10 @@ func (f *face) at(size float64) ggtext.Face {
 // family is the fallback chain. It implements shaping.Fontmap; a mark
 // stays with the face of its base when that face covers it.
 type family struct {
-	faces []*face
-	last  *font.Face
-	emoji *face
+	weight float32 // of the faces that have a weight axis
+	faces  []*face
+	last   *font.Face
+	emoji  *face
 }
 
 func (f *family) ResolveFace(r rune) *font.Face {
@@ -271,7 +272,11 @@ func parseFace(data []byte, weight float32) (*face, error) {
 		return nil, err
 	}
 	f := &face{gt: gt, src: src, sizes: map[float64]ggtext.Face{}}
-	if weight != 0 {
+	// A font without a weight axis is drawn as it is. One with it may default
+	// to its thinnest instance.
+	if weight != 0 && slices.ContainsFunc(src.VariationAxes(), func(a ggtext.VariationAxis) bool {
+		return a.Tag == [4]byte{'w', 'g', 'h', 't'}
+	}) {
 		gt.SetVariations([]font.Variation{{Tag: ot.MustNewTag("wght"), Value: weight}})
 		f.vary = []ggtext.FontVariation{ggtext.NewFontVariation("wght", weight)}
 	}
@@ -285,7 +290,7 @@ func loadFamilies() [2]*family {
 		if i == 1 {
 			latin = fonts.InterBold
 		}
-		out[i] = &family{faces: []*face{
+		out[i] = &family{weight: w, faces: []*face{
 			load(latin, 0),
 			load(fonts.NotoSansArabic, w),
 			load(fonts.NotoSansHebrew, w),
@@ -319,7 +324,7 @@ func (sh *Shaper) layout(s string, size float64, bold bool) *Line {
 			}
 			for _, data := range cjkFonts() {
 				for _, family := range sh.families {
-					family.faces = append(family.faces, load(data, 0))
+					family.faces = append(family.faces, load(data, family.weight))
 				}
 			}
 			sh.cjkChecked = true
