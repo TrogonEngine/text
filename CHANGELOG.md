@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.0-alpha.9 - 2026-12-18
+
+### Changed
+
+- Connect Trogon Text to the GitHub Pages guides ([#17](https://github.com/TrogonEngine/text/pull/17))
+
+[Full comparison](https://github.com/TrogonEngine/text/compare/v0.1.0-alpha.8...v0.1.0-alpha.9)
+
 ## v0.1.0-alpha.8 - 2026-12-16
 
 ### Added
