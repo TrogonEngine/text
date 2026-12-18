@@ -26,6 +26,8 @@ Keep one shaper per host to reuse its font cache. Caret and selection offsets co
 
 Inter Regular and Bold, Noto Sans Arabic, Noto Sans Hebrew and Noto Sans Devanagari are embedded in [fonts](fonts/README.md). Include their [SIL Open Font License and copyright notices](fonts/OFL.txt) when redistributing the fonts. CJK fallback uses a system font. Set `TROGON_CJK_FONT` to a single TTF or OTF file for a preferred face, or install fonts discoverable through `fc-list`.
 
+For joined emoji, install an outline font such as Noto Emoji. Set `TROGON_EMOJI_FONT` to its TTF or OTF path before the shaper first sees a supplementary pictograph. The shaper tries this file first, then fonts listed by fontconfig. It checks for a drawable 👨‍👩‍👧 ligature and skips files over 32 MiB. Bitmap and colour layers are not rendered. Without a suitable font, missing glyphs can still appear, but a joined family remains one editing cluster.
+
 Run `GOWORK=off go test ./...` from this directory.
 
 ## Releases
