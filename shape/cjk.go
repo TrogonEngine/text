@@ -46,7 +46,11 @@ func fontconfigBest(lang string) []string {
 
 // fontconfigList returns the font files fontconfig knows for a language.
 func fontconfigList(lang string) []string {
-	out, err := exec.Command("fc-list", ":lang="+lang, "file").Output()
+	return fontconfigFiles(":lang=" + lang)
+}
+
+func fontconfigFiles(pattern string) []string {
+	out, err := exec.Command("fc-list", pattern, "file").Output()
 	if err != nil {
 		return nil
 	}

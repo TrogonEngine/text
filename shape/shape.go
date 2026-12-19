@@ -41,6 +41,8 @@ func NeedsShaping(s string) bool {
 			continue
 		}
 		switch {
+		case isEmoji(r):
+			return true
 		case isCJK(r):
 			// Inter has no CJK glyphs; the shaper falls back to a system
 			// CJK font (cjk.go).
@@ -135,12 +137,13 @@ func Prev(s string, i int) int {
 // The zero value is ready to use. Each host owns its font cache and
 // layout scratch space. Do not copy a Shaper after its first use.
 type Shaper struct {
-	mu         sync.Mutex
-	families   [2]*family
-	cjkChecked bool
-	shaper     shaping.HarfbuzzShaper
-	seg        shaping.Segmenter
-	para       bidi.Paragraph
+	mu           sync.Mutex
+	families     [2]*family
+	cjkChecked   bool
+	emojiChecked bool
+	shaper       shaping.HarfbuzzShaper
+	seg          shaping.Segmenter
+	para         bidi.Paragraph
 }
 
 func (*Shaper) NeedsShaping(s string) bool { return NeedsShaping(s) }
@@ -212,9 +215,18 @@ type family struct {
 	weight float32 // of the faces that have a weight axis
 	faces  []*face
 	last   *font.Face
+	emoji  *face
 }
 
 func (f *family) ResolveFace(r rune) *font.Face {
+	// A CJK font may also cover some pictographs. Prefer the joining face
+	// independent of which script first triggered discovery.
+	if f.emoji != nil && isEmoji(r) {
+		if _, ok := f.emoji.gt.NominalGlyph(r); ok {
+			f.last = f.emoji.gt
+			return f.last
+		}
+	}
 	if f.last != nil && unicode.In(r, unicode.Mn, unicode.Me) {
 		if _, ok := f.last.NominalGlyph(r); ok {
 			return f.last
@@ -231,6 +243,9 @@ func (f *family) ResolveFace(r rune) *font.Face {
 }
 
 func (f *family) lookup(gt *font.Face) *face {
+	if f.emoji != nil && f.emoji.gt == gt {
+		return f.emoji
+	}
 	for _, x := range f.faces {
 		if x.gt == gt {
 			return x
@@ -240,13 +255,21 @@ func (f *family) lookup(gt *font.Face) *face {
 }
 
 func load(data []byte, weight float32) *face {
-	gt, err := font.ParseTTF(bytes.NewReader(data))
+	f, err := parseFace(data, weight)
 	if err != nil {
 		panic("shape: embedded font: " + err.Error())
 	}
+	return f
+}
+
+func parseFace(data []byte, weight float32) (*face, error) {
+	gt, err := font.ParseTTF(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
 	src, err := ggtext.NewFontSource(data)
 	if err != nil {
-		panic("shape: embedded font: " + err.Error())
+		return nil, err
 	}
 	f := &face{gt: gt, src: src, sizes: map[float64]ggtext.Face{}}
 	// A font without a weight axis is drawn as it is. One with it may default
@@ -257,7 +280,7 @@ func load(data []byte, weight float32) *face {
 		gt.SetVariations([]font.Variation{{Tag: ot.MustNewTag("wght"), Value: weight}})
 		f.vary = []ggtext.FontVariation{ggtext.NewFontVariation("wght", weight)}
 	}
-	return f
+	return f, nil
 }
 
 func loadFamilies() [2]*family {
@@ -293,7 +316,7 @@ func (sh *Shaper) layout(s string, size float64, bold bool) *Line {
 	if sh.families[0] == nil {
 		sh.families = loadFamilies()
 	}
-	// Discover fallback fonts once per shaper and only for CJK text.
+	// Discover fallback fonts once per shaper when the corresponding script appears.
 	if !sh.cjkChecked {
 		for _, r := range s {
 			if !isCJK(r) {
@@ -305,6 +328,21 @@ func (sh *Shaper) layout(s string, size float64, bold bool) *Line {
 				}
 			}
 			sh.cjkChecked = true
+			break
+		}
+	}
+	if !sh.emojiChecked {
+		for _, r := range s {
+			if !isEmoji(r) {
+				continue
+			}
+			sh.emojiChecked = true
+			if emoji := systemEmoji(); emoji != nil {
+				// Both weights use the same unvaried fallback under sh.mu.
+				for _, family := range sh.families {
+					family.emoji = emoji
+				}
+			}
 			break
 		}
 	}
@@ -364,9 +402,9 @@ func (sh *Shaper) layout(s string, size float64, bold bool) *Line {
 	out := make([]shaped, len(inputs))
 	for i, in := range inputs {
 		out[i] = shaped{sh.shaper.Shape(in), in.RunStart, in.RunEnd, levels[in.RunStart]}
-		lb := out[i].out.LineBounds
-		l.inkAscent = max(l.inkAscent, f26(lb.Ascent))
-		l.inkDescent = max(l.inkDescent, math.Abs(f26(lb.Descent)))
+		lb, ink := out[i].out.LineBounds, out[i].out.GlyphBounds
+		l.inkAscent = max(l.inkAscent, f26(lb.Ascent), f26(ink.Ascent))
+		l.inkDescent = max(l.inkDescent, math.Abs(f26(lb.Descent)), -f26(ink.Descent))
 	}
 
 	// UAX #9 L2: from the highest level down to the lowest odd level,
