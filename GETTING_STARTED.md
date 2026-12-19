@@ -1,8 +1,6 @@
-# Trogon Text
+# Translate and lay out text
 
 Translate messages and lay out text in any direction: Latin, Arabic, Hebrew, Devanagari and CJK, with font fallback, a caret that respects graphemes and rendering to an image.
-
-[Documentation](https://trogonengine.github.io/docs/text/) · [All modules](https://trogonengine.github.io/docs/#modules) · [Changelog](CHANGELOG.md)
 
 ## Install
 
@@ -50,6 +48,6 @@ GOWORK=off go test ./...
 
 ## Releases and license
 
-Trogon is before 1.0, so a release can change an API or a file format in place. Each module has its own [version](VERSION) and tag. The [SDK](https://github.com/TrogonEngine/trogon) tests updates before it adopts them. See the [release policy](https://github.com/TrogonEngine/trogon/blob/main/docs/versions.md).
+[Module version](VERSION) · [Release policy](https://trogonengine.github.io/docs/trogon/versions/)
 
 No license has been chosen for this module yet.

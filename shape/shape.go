@@ -402,9 +402,9 @@ func (sh *Shaper) layout(s string, size float64, bold bool) *Line {
 	out := make([]shaped, len(inputs))
 	for i, in := range inputs {
 		out[i] = shaped{sh.shaper.Shape(in), in.RunStart, in.RunEnd, levels[in.RunStart]}
-		lb := out[i].out.LineBounds
-		l.inkAscent = max(l.inkAscent, f26(lb.Ascent))
-		l.inkDescent = max(l.inkDescent, math.Abs(f26(lb.Descent)))
+		lb, ink := out[i].out.LineBounds, out[i].out.GlyphBounds
+		l.inkAscent = max(l.inkAscent, f26(lb.Ascent), f26(ink.Ascent))
+		l.inkDescent = max(l.inkDescent, math.Abs(f26(lb.Descent)), -f26(ink.Descent))
 	}
 
 	// UAX #9 L2: from the highest level down to the lowest odd level,
