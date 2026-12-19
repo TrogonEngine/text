@@ -261,3 +261,11 @@ func TestHostShaperIsolation(t *testing.T) {
 		t.Fatal("cache was lost or changed by another host")
 	}
 }
+
+func TestStackedMarkInk(t *testing.T) {
+	a, d, top, _ := Layout("a", 32, false).Box()
+	aa, dd, tall, _ := Layout("a\u0301\u0301\u0301\u0301\u0301", 32, false).Box()
+	if a != aa || d != dd || tall <= top {
+		t.Fatalf("line and ink before %v %v %v, after %v %v %v", a, d, top, aa, dd, tall)
+	}
+}
