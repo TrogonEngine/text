@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/go-text/typesetting/di"
+	"github.com/go-text/typesetting/font"
 	"github.com/go-text/typesetting/shaping"
 	"golang.org/x/image/math/fixed"
 )
@@ -17,7 +18,7 @@ func isEmoji(r rune) bool {
 	return r >= 0x1f000 && r <= 0x1faff
 }
 
-func systemEmoji() *face {
+func systemEmoji() *parsed {
 	if f := readEmoji(os.Getenv("TROGON_EMOJI_FONT")); f != nil {
 		return f
 	}
@@ -32,7 +33,7 @@ func systemEmoji() *face {
 // Bitmap and layered colour fonts can advertise the same characters as an
 // outline font. Require a visible joined family glyph in the renderer's
 // outline path before selecting the face.
-func readEmoji(path string) *face {
+func readEmoji(path string) *parsed {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".otf", ".ttf":
 	default:
@@ -52,17 +53,21 @@ func readEmoji(path string) *face {
 	if err != nil || len(data) > limit {
 		return nil
 	}
-	candidate, err := parseFace(data, 0)
-	if err != nil || !covers(candidate.gt, "👨👩👧") {
+	candidate, err := parseFont(data)
+	if err != nil {
+		return nil
+	}
+	gt := font.NewFace(candidate.font)
+	if !covers(gt, "👨👩👧") {
 		return nil
 	}
 	var hb shaping.HarfbuzzShaper
 	chars := []rune("👨‍👩‍👧")
-	run := hb.Shape(shaping.Input{Text: chars, RunEnd: len(chars), Face: candidate.gt, Size: fixed.I(shapeSize), Direction: di.DirectionLTR})
+	run := hb.Shape(shaping.Input{Text: chars, RunEnd: len(chars), Face: gt, Size: fixed.I(shapeSize), Direction: di.DirectionLTR})
 	if len(run.Glyphs) != 1 || run.Glyphs[0].GlyphID == 0 {
 		return nil
 	}
-	outline, ok := candidate.gt.GlyphDataOutline(run.Glyphs[0].GlyphID)
+	outline, ok := gt.GlyphDataOutline(run.Glyphs[0].GlyphID)
 	if !ok || len(outline.Segments) == 0 {
 		return nil
 	}

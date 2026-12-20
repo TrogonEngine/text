@@ -16,6 +16,7 @@ import (
 	"slices"
 	"sync"
 	"unicode"
+	"weak"
 
 	"github.com/go-text/typesetting/bidi"
 	"github.com/go-text/typesetting/di"
@@ -134,17 +135,33 @@ func Prev(s string, i int) int {
 }
 
 // Shaper implements contracts/ui.TextShaper with this package.
-// The zero value is ready to use. Each host owns its font cache and
-// layout scratch space. Do not copy a Shaper after its first use.
+// The zero value is ready to use. Each host owns its faces, its layout
+// scratch space and a cache of recent lines; the parsed font files are
+// shared by every shaper in the process. A Shaper is safe for concurrent
+// use. Do not copy a Shaper after its first use.
 type Shaper struct {
 	mu           sync.Mutex
 	families     [2]*family
+	added        int // faces added with AddFamily, after the embedded ones
 	cjkChecked   bool
 	emojiChecked bool
-	shaper       shaping.HarfbuzzShaper
 	seg          shaping.Segmenter
 	para         bidi.Paragraph
+	lines        lru[lineKey, *Line]
 }
+
+// lineKey names a line in a shaper's cache. The paragraph direction
+// follows from the text; the font set is the shaper's, and changing it
+// empties the cache.
+type lineKey struct {
+	text string
+	size float64
+	bold bool
+}
+
+// lineCacheSize is how many recent lines a Shaper keeps. Hosts lay out the
+// same labels every frame.
+const lineCacheSize = 512
 
 func (*Shaper) NeedsShaping(s string) bool { return NeedsShaping(s) }
 
@@ -216,6 +233,9 @@ type family struct {
 	faces  []*face
 	last   *font.Face
 	emoji  *face
+	// shaper caches HarfBuzz fonts by their parsed font, which both weights
+	// share, so each weight has its own.
+	shaper shaping.HarfbuzzShaper
 }
 
 func (f *family) ResolveFace(r rune) *font.Face {
@@ -254,16 +274,21 @@ func (f *family) lookup(gt *font.Face) *face {
 	return f.faces[0]
 }
 
-func load(data []byte, weight float32) *face {
-	f, err := parseFace(data, weight)
-	if err != nil {
-		panic("shape: embedded font: " + err.Error())
-	}
-	return f
+// parsed is one font file, parsed once and shared by every Shaper:
+// go-text's Font and gg's FontSource are safe for concurrent use. The faces
+// made from it cache glyph lookups and belong to one shaper.
+type parsed struct {
+	font *font.Font
+	src  *ggtext.FontSource
+	wght bool // has a weight axis
 }
 
-func parseFace(data []byte, weight float32) (*face, error) {
-	gt, err := font.ParseTTF(bytes.NewReader(data))
+func parseFont(data []byte) (*parsed, error) {
+	ld, err := ot.NewLoader(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	ft, err := font.NewFont(ld)
 	if err != nil {
 		return nil, err
 	}
@@ -271,31 +296,64 @@ func parseFace(data []byte, weight float32) (*face, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := &face{gt: gt, src: src, sizes: map[float64]ggtext.Face{}}
-	// A font without a weight axis is drawn as it is. One with it may default
-	// to its thinnest instance.
-	if weight != 0 && slices.ContainsFunc(src.VariationAxes(), func(a ggtext.VariationAxis) bool {
+	wght := slices.ContainsFunc(src.VariationAxes(), func(a ggtext.VariationAxis) bool {
 		return a.Tag == [4]byte{'w', 'g', 'h', 't'}
-	}) {
-		gt.SetVariations([]font.Variation{{Tag: ot.MustNewTag("wght"), Value: weight}})
-		f.vary = []ggtext.FontVariation{ggtext.NewFontVariation("wght", weight)}
-	}
-	return f, nil
+	})
+	return &parsed{font: ft, src: src, wght: wght}, nil
 }
 
+func mustParse(data []byte) *parsed {
+	p, err := parseFont(data)
+	if err != nil {
+		panic("shape: embedded font: " + err.Error())
+	}
+	return p
+}
+
+// face returns a new face of p. A font without a weight axis is drawn as it
+// is. One with it may default to its thinnest instance.
+func (p *parsed) face(weight float32) *face {
+	f := &face{gt: font.NewFace(p.font), src: p.src, sizes: map[float64]ggtext.Face{}}
+	if weight != 0 && p.wght {
+		f.gt.SetVariations([]font.Variation{{Tag: ot.MustNewTag("wght"), Value: weight}})
+		f.vary = []ggtext.FontVariation{ggtext.NewFontVariation("wght", weight)}
+	}
+	return f
+}
+
+// embedded parses the fonts in package fonts once per process.
+var embedded = sync.OnceValue(func() (out struct{ latin, scripts []*parsed }) {
+	out.latin = []*parsed{mustParse(fonts.InterRegular), mustParse(fonts.InterBold)}
+	for _, data := range [][]byte{fonts.NotoSansArabic, fonts.NotoSansHebrew, fonts.NotoSansDevanagari} {
+		out.scripts = append(out.scripts, mustParse(data))
+	}
+	return out
+})
+
+// systemCJK finds and parses the system CJK fonts once per process. Both
+// weights share them.
+var systemCJK = sync.OnceValue(func() []*parsed {
+	var out []*parsed
+	for _, data := range cjkFonts() {
+		if p, err := parseFont(data); err == nil {
+			out = append(out, p)
+		}
+	}
+	return out
+})
+
+// sharedEmoji finds and parses the system emoji font once per process.
+var sharedEmoji = sync.OnceValue(systemEmoji)
+
 func loadFamilies() [2]*family {
+	fonts := embedded()
 	var out [2]*family
 	for i, w := range []float32{400, 700} {
-		latin := fonts.InterRegular
-		if i == 1 {
-			latin = fonts.InterBold
+		faces := []*face{fonts.latin[i].face(0)}
+		for _, p := range fonts.scripts {
+			faces = append(faces, p.face(w))
 		}
-		out[i] = &family{weight: w, faces: []*face{
-			load(latin, 0),
-			load(fonts.NotoSansArabic, w),
-			load(fonts.NotoSansHebrew, w),
-			load(fonts.NotoSansDevanagari, w),
-		}}
+		out[i] = &family{weight: w, faces: faces}
 	}
 	return out
 }
@@ -305,29 +363,83 @@ func loadFamilies() [2]*family {
 // 11.25 px glyphs for 12 px.
 const shapeSize = 1024
 
-// Layout shapes s as one line at the given pixel size.
+// std serves the package-level [Layout].
+var std Shaper
+
+// Layout shapes s as one line at the given pixel size with a shaper shared
+// by the process. The result may be shared with other callers; it is
+// read-only.
 func Layout(s string, size float64, bold bool) *Line {
-	return new(Shaper).layout(s, size, bold)
+	return std.layout(s, size, bold)
+}
+
+// AddFamily adds a font family to the shaper's fallback chain. The shaper
+// tries it for runes that the embedded faces lack, before the system CJK
+// fonts; families added earlier come first. A font with a weight axis is
+// drawn at 400 or 700. Bold may be nil: the regular font then serves both
+// weights.
+// The data must stay unchanged while the shaper is in use.
+func (sh *Shaper) AddFamily(regular, bold []byte) error {
+	reg, err := parseFont(regular)
+	if err != nil {
+		return err
+	}
+	b := reg
+	if bold != nil {
+		if b, err = parseFont(bold); err != nil {
+			return err
+		}
+	}
+	sh.mu.Lock()
+	defer sh.mu.Unlock()
+	sh.init()
+	at := 1 + len(embedded().scripts) + sh.added
+	for i, p := range []*parsed{reg, b} {
+		fam := sh.families[i]
+		fam.faces = slices.Insert(fam.faces, at, p.face(fam.weight))
+	}
+	sh.added++
+	sh.lines.clear()
+	return nil
+}
+
+func (sh *Shaper) init() {
+	if sh.families[0] == nil {
+		sh.families = loadFamilies()
+		sh.lines.max = lineCacheSize
+	}
 }
 
 func (sh *Shaper) layout(s string, size float64, bold bool) *Line {
 	sh.mu.Lock()
 	defer sh.mu.Unlock()
-	if sh.families[0] == nil {
-		sh.families = loadFamilies()
+	sh.init()
+	key := lineKey{s, size, bold}
+	if l, ok := sh.lines.get(key); ok {
+		return l
 	}
-	// Discover fallback fonts once per shaper when the corresponding script appears.
+	l := sh.shape(s, size, bold)
+	if size == size { // a NaN key would never be found again
+		sh.lines.put(key, l, 1)
+	}
+	return l
+}
+
+func (sh *Shaper) shape(s string, size float64, bold bool) *Line {
+	// Discover fallback fonts once per shaper when the corresponding script
+	// appears. New faces can change the shaping of cached lines.
 	if !sh.cjkChecked {
 		for _, r := range s {
 			if !isCJK(r) {
 				continue
 			}
-			for _, data := range cjkFonts() {
+			for _, p := range systemCJK() {
 				for _, family := range sh.families {
-					family.faces = append(family.faces, load(data, family.weight))
+					family.faces = append(family.faces, p.face(family.weight))
 				}
 			}
 			sh.cjkChecked = true
+			sh.lines.clear()
 			break
 		}
 	}
@@ -337,11 +449,13 @@ func (sh *Shaper) layout(s string, size float64, bold bool) *Line {
 				continue
 			}
 			sh.emojiChecked = true
-			if emoji := systemEmoji(); emoji != nil {
+			if p := sharedEmoji(); p != nil {
 				// Both weights use the same unvaried fallback under sh.mu.
+				emoji := p.face(0)
 				for _, family := range sh.families {
 					family.emoji = emoji
 				}
+				sh.lines.clear()
 			}
 			break
 		}
@@ -401,7 +515,7 @@ func (sh *Shaper) layout(s string, size float64, bold bool) *Line {
 	}
 	out := make([]shaped, len(inputs))
 	for i, in := range inputs {
-		out[i] = shaped{sh.shaper.Shape(in), in.RunStart, in.RunEnd, levels[in.RunStart]}
+		out[i] = shaped{fam.shaper.Shape(in), in.RunStart, in.RunEnd, levels[in.RunStart]}
 		lb, ink := out[i].out.LineBounds, out[i].out.GlyphBounds
 		l.inkAscent = max(l.inkAscent, f26(lb.Ascent), f26(ink.Ascent))
 		l.inkDescent = max(l.inkDescent, math.Abs(f26(lb.Descent)), -f26(ink.Descent))
@@ -585,11 +699,42 @@ func (l *Line) Selection(a, b int) [][2]float64 {
 }
 
 // Render draws the line into a new w × h image with its left edge at x and
-// its baseline at y. Glyphs outside the image are clipped.
+// its baseline at y. Glyphs outside the image are clipped. Recent results
+// are kept: drawing the same line again with the same arguments copies
+// pixels instead of rasterizing them.
 func (l *Line) Render(w, h int, x, y float64, c color.Color) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, max(0, w), max(0, h)))
+	l.RenderInto(img, x, y, c)
+	return img
+}
+
+// RenderInto replaces the pixels of dst with what Render draws for an image
+// of dst's size, x and y counting from dst.Rect.Min. A caller that draws
+// every frame can keep one dst instead of allocating.
+func (l *Line) RenderInto(dst *image.RGBA, x, y float64, c color.Color) {
+	w, h := dst.Rect.Dx(), dst.Rect.Dy()
 	if w <= 0 || h <= 0 {
-		return image.NewRGBA(image.Rect(0, 0, max(0, w), max(0, h)))
+		return
 	}
+	key := renderKey{weak.Make(l), w, h, x, y, colorKey(c)}
+	renders.Lock()
+	pix, ok := renders.get(key)
+	renders.Unlock()
+	if !ok {
+		pix = l.rasterize(w, h, x, y, c)
+		// A NaN key would never be found again; one line should not
+		// flush all others.
+		if x == x && y == y && len(pix) <= renderCacheBytes/4 {
+			renders.Lock()
+			renders.put(key, pix, len(pix))
+			renders.Unlock()
+		}
+	}
+	copyPix(dst, pix)
+}
+
+// rasterize draws the line into new w × h pixels.
+func (l *Line) rasterize(w, h int, x, y float64, c color.Color) []byte {
 	dc := gg.NewContext(w, h)
 	// Vector mode skips gg's glyph-mask accelerators, so the result does
 	// not depend on a GPU registered by the host.
@@ -598,5 +743,5 @@ func (l *Line) Render(w, h int, x, y float64, c color.Color) *image.RGBA {
 	for _, r := range l.runs {
 		dc.DrawShapedGlyphs(r.glyphs, r.face, x, y)
 	}
-	return dc.Image().(*image.RGBA)
+	return dc.Image().(*image.RGBA).Pix
 }
