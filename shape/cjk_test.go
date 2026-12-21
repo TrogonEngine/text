@@ -158,7 +158,7 @@ func TestFindCJKFontInCollection(t *testing.T) {
 	if len(found) != 2 || !coversData(found[0], "給水ポンプ水泵") || !coversData(found[1], "급수") {
 		t.Fatalf("%d fonts, want one for Han and kana and one for Hangul", len(found))
 	}
-	if l := load(found[1], 700); l.gt == nil || len(l.vary) != 0 {
+	if l := mustParse(found[1]).face(700); l.gt == nil || len(l.vary) != 0 {
 		t.Error("a font without a weight axis was varied")
 	}
 }

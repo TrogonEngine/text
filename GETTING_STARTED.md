@@ -28,7 +28,7 @@ func main() {
 }
 ```
 
-Keep one shaper per host to reuse its font cache. Caret and selection offsets count UTF-8 bytes. For translated labels, load `en.json` and an optional locale file with `text.Load`, then pass the result of `Catalog.Format` to `Layout`. The [selection test](layout_test.go) demonstrates that flow.
+Keep one shaper per host: it keeps the lines it laid out recently, and `Render` keeps recent pixels, so drawing the same label every frame costs a copy. `RenderInto` reuses an image you keep. A game adds its own fallback fonts with `Shaper.AddFamily`. Caret and selection offsets count UTF-8 bytes. For translated labels, load `en.json` and an optional locale file with `text.Load`, then pass the result of `Catalog.Format` to `Layout`. The [selection test](layout_test.go) demonstrates that flow.
 
 ## Translate
 
