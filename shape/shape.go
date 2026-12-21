@@ -1,4 +1,6 @@
-// Package shape lays out one line of text with go-text/typesetting:
+// Package shape lays out text with go-text/typesetting, one line at a
+// time or wrapped in a [Paragraph], in the embedded faces or a game's own
+// ([Fonts]):
 // bidirectional reordering (UAX #9), OpenType shaping (Arabic joining, mark
 // positioning), font fallback and caret stops at extended grapheme cluster
 // boundaries (UAX #29). It rasterizes through gg's glyph outlines, so the
@@ -140,6 +142,11 @@ func Prev(s string, i int) int {
 // shared by every shaper in the process. A Shaper is safe for concurrent
 // use. Do not copy a Shaper after its first use.
 type Shaper struct {
+	// Fonts holds the game's font families. Nil means [DefaultFonts]. Set
+	// it before the first layout.
+	Fonts *Fonts
+	ext   fontState // registered faces and paragraphs (register.go)
+
 	mu           sync.Mutex
 	families     [2]*family
 	added        int // faces added with AddFamily, after the embedded ones
@@ -150,28 +157,39 @@ type Shaper struct {
 	lines        lru[lineKey, *Line]
 }
 
-// lineKey names a line in a shaper's cache. The paragraph direction
-// follows from the text; the font set is the shaper's, and changing it
-// empties the cache.
+// lineKey names a line in a shaper's cache. The font set is the shaper's,
+// and changing it empties the cache.
 type lineKey struct {
 	text string
 	size float64
-	bold bool
+	font Font
+	dir  Direction
 }
 
 // lineCacheSize is how many recent lines a Shaper keeps. Hosts lay out the
 // same labels every frame.
 const lineCacheSize = 512
 
-func (*Shaper) NeedsShaping(s string) bool { return NeedsShaping(s) }
+// NeedsShaping reports whether s must take the shaped path: always while
+// the shaper's fonts have a default family, which the UI's own text path
+// does not know.
+func (sh *Shaper) NeedsShaping(s string) bool {
+	return NeedsShaping(s) || sh.fonts().Default() != ""
+}
 
 func (sh *Shaper) Layout(s string, size float64, bold bool) ui.TextLine {
 	return sh.layout(s, size, bold)
 }
 
+// LayoutFont shapes s as one line in font f at the given pixel size.
+func (sh *Shaper) LayoutFont(s string, size float64, f Font) *Line {
+	return sh.layoutFont(s, size, f, DirAuto)
+}
+
 // Line is one shaped line. X coordinates start at the left edge of the
 // line's visual extent, whatever its direction. The line box (ascent,
-// descent) is Inter's, which gogpu/ui centres its own text with; the ink
+// descent) is that of the font's first face: Inter's, which gogpu/ui
+// centres its own text with, unless a game font was asked for. The ink
 // extent also covers the fallback faces, whose marks reach further.
 type Line struct {
 	width, ascent, descent float64
@@ -411,21 +429,32 @@ func (sh *Shaper) init() {
 }
 
 func (sh *Shaper) layout(s string, size float64, bold bool) *Line {
+	f := Font{Weight: 400}
+	if bold {
+		f.Weight = 700
+	}
+	return sh.layoutFont(s, size, f, DirAuto)
+}
+
+func (sh *Shaper) layoutFont(s string, size float64, f Font, base Direction) *Line {
 	sh.mu.Lock()
 	defer sh.mu.Unlock()
 	sh.init()
-	key := lineKey{s, size, bold}
+	if fs := sh.fonts(); sh.ext.src != fs || sh.ext.gen != fs.gen.Load() {
+		sh.lines.clear() // chain notices the change and rebuilds
+	}
+	key := lineKey{s, size, Font{f.Family, f.weight(), f.Italic}, base}
 	if l, ok := sh.lines.get(key); ok {
 		return l
 	}
-	l := sh.shape(s, size, bold)
+	l := sh.shape(s, size, f, base)
 	if size == size { // a NaN key would never be found again
 		sh.lines.put(key, l, 1)
 	}
 	return l
 }
 
-func (sh *Shaper) shape(s string, size float64, bold bool) *Line {
+func (sh *Shaper) shape(s string, size float64, f Font, base Direction) *Line {
 	// Discover fallback fonts once per shaper when the corresponding script
 	// appears. New faces can change the shaping of cached lines.
 	if !sh.cjkChecked {
@@ -460,11 +489,8 @@ func (sh *Shaper) shape(s string, size float64, bold bool) *Line {
 			break
 		}
 	}
-	fam := sh.families[0]
-	if bold {
-		fam = sh.families[1]
-	}
-	l := &Line{text: s, rtl: BaseRTL(s)}
+	fam := sh.chain(f)
+	l := &Line{text: s, rtl: base.rtl(s)}
 	m := fam.faces[0].at(size).Metrics()
 	l.ascent, l.descent = m.Ascent, m.Descent
 	l.inkAscent, l.inkDescent = m.Ascent, m.Descent
