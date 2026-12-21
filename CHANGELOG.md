@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0-alpha.9 - 2026-12-21
+## v0.1.0 - 2026-12-21
 
 ### Changed
 
@@ -9,7 +9,7 @@
 - Improve emoji discovery and text shaping fallback ([#16](https://github.com/TrogonEngine/text/pull/16))
 - Connect Trogon Text to the GitHub Pages guides ([#17](https://github.com/TrogonEngine/text/pull/17))
 
-[Full comparison](https://github.com/TrogonEngine/text/compare/v0.1.0-alpha.8...v0.1.0-alpha.9)
+[Full comparison](https://github.com/TrogonEngine/text/compare/v0.1.0-alpha.8...v0.1.0)
 
 ## v0.1.0-alpha.8 - 2026-12-16
 
