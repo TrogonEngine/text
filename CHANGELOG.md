@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.1.0-alpha.9 - 2026-12-21
+
+### Changed
+
+- Register game fonts and lay out multi-line paragraphs ([#20](https://github.com/TrogonEngine/text/pull/20))
+- Parse fonts once and cache shaped and rendered lines ([#19](https://github.com/TrogonEngine/text/pull/19))
+- Improve emoji discovery and text shaping fallback ([#16](https://github.com/TrogonEngine/text/pull/16))
+- Connect Trogon Text to the GitHub Pages guides ([#17](https://github.com/TrogonEngine/text/pull/17))
+
+[Full comparison](https://github.com/TrogonEngine/text/compare/v0.1.0-alpha.8...v0.1.0-alpha.9)
+
 ## v0.1.0-alpha.8 - 2026-12-16
 
 ### Added
