@@ -76,12 +76,12 @@ type renderKey struct {
 // [Line.RenderInto] across the process.
 const renderCacheBytes = 16 << 20
 
-var renders struct {
+type renderCache struct {
 	sync.Mutex
 	lru[renderKey, []byte]
 }
 
-func init() { renders.max = renderCacheBytes }
+var renders = renderCache{lru: lru[renderKey, []byte]{max: renderCacheBytes}}
 
 func colorKey(c color.Color) [4]uint32 {
 	r, g, b, a := c.RGBA()
