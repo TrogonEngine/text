@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.1 - 2026-12-21
+
+### Fixed
+
+- fix: initialize the raster cache without a package init function ([#21](https://github.com/TrogonEngine/text/pull/21))
+
+[Full comparison](https://github.com/TrogonEngine/text/compare/v0.1.0...v0.1.1)
+
 ## v0.1.0 - 2026-12-21
 
 ### Changed
