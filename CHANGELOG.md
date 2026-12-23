@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.1.2 - 2026-12-23
+
+### Fixed
+
+- fix(ci): reject version downgrades and start checks for generated PRs ([#23](https://github.com/TrogonEngine/text/pull/23))
+
+### Changed
+
+- Implement the font and paragraph contracts ([#24](https://github.com/TrogonEngine/text/pull/24))
+
+[Full comparison](https://github.com/TrogonEngine/text/compare/v0.1.1...v0.1.2)
+
 ## v0.1.1 - 2026-12-21
 
 ### Fixed
