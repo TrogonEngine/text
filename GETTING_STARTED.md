@@ -67,6 +67,8 @@ line := shaper.LayoutFont("Ahoy", 24, shape.Font{Family: "Harbour", Weight: 700}
 
 Weight and style come from the font unless given. A request takes the same style first, then the closest weight; a variable font is drawn at the requested weight. Characters the family lacks fall back to the embedded fonts, then to the system CJK and emoji fonts. Registering the same family, weight and style again replaces the face, so a reloaded asset shows at the next layout. `SetDefault` makes a family the one for text without a family, the UI's included. Bad data returns an error wrapping `shape.ErrFont`. `Fonts` is safe for concurrent use.
 
+Hosts that take the engine's contracts get the same shaper as a `contracts/ui.FontShaper` from `shaper.FontShaper()`: `LayoutFont` and `Paragraph` with the contract's `TextFont` and `TextOptions`. `*shape.Fonts` is a `contracts/ui.TextFonts`, so a game can register its fonts through the contract too.
+
 For joined emoji, install an outline font such as Noto Emoji. Set `TROGON_EMOJI_FONT` to its TTF or OTF path before the shaper first sees a supplementary pictograph. The shaper tries this file first, then fonts listed by fontconfig. It checks for a drawable 👨‍👩‍👧 ligature and skips files over 32 MiB. Bitmap and colour layers are not rendered. Without a suitable font, missing glyphs can still appear, but a joined family remains one editing cluster.
 
 ## Test
