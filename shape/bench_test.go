@@ -75,7 +75,8 @@ func BenchmarkRenderInto(b *testing.B) {
 	}
 }
 
-// BenchmarkRasterize is the uncached path: a new line or position.
+// BenchmarkRasterize draws a line without the cache of whole lines, as a new
+// line whose glyphs were drawn before.
 func BenchmarkRasterize(b *testing.B) {
 	l, w, h, y := benchLine()
 	b.ReportAllocs()

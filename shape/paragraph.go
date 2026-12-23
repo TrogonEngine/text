@@ -8,8 +8,6 @@ import (
 	"sync"
 	"unicode"
 	"unicode/utf8"
-
-	gg "github.com/trogonengine/canvas"
 )
 
 // Align places the lines of a paragraph across its width.
@@ -361,16 +359,15 @@ func dirOf(rtl bool) Direction {
 // Render draws the paragraph into a new w × h image with the top left of
 // its box at x, y. Glyphs outside the image are clipped.
 func (p *Paragraph) Render(w, h int, x, y float64, c color.Color) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, max(0, w), max(0, h)))
 	if w <= 0 || h <= 0 {
-		return image.NewRGBA(image.Rect(0, 0, max(0, w), max(0, h)))
+		return img
 	}
-	dc := gg.NewContext(w, h)
-	dc.SetTextMode(gg.TextModeVector)
-	dc.SetColor(c)
+	g := newPainter(img.Pix, w, h, c)
 	for _, l := range p.Lines {
 		for _, r := range l.runs {
-			dc.DrawShapedGlyphs(r.glyphs, r.face, x+l.X, y+l.Baseline)
+			g.draw(r, x+l.X, y+l.Baseline)
 		}
 	}
-	return dc.Image().(*image.RGBA)
+	return img
 }
