@@ -18,6 +18,7 @@ import (
 	"slices"
 	"sync"
 	"unicode"
+	"unicode/utf8"
 	"weak"
 
 	"github.com/go-text/typesetting/bidi"
@@ -26,7 +27,6 @@ import (
 	ot "github.com/go-text/typesetting/font/opentype"
 	"github.com/go-text/typesetting/segmenter"
 	"github.com/go-text/typesetting/shaping"
-	gg "github.com/trogonengine/canvas"
 	ggtext "github.com/trogonengine/canvas/text"
 	"golang.org/x/image/math/fixed"
 	xbidi "golang.org/x/text/unicode/bidi"
@@ -96,6 +96,16 @@ func Graphemes(s string) []int {
 	if s == "" {
 		return out
 	}
+	if ascii(s) {
+		// Only CR LF is longer than one character (GB3).
+		out = slices.Grow(out, len(s))
+		for i := 1; i <= len(s); i++ {
+			if i == len(s) || s[i-1] != '\r' || s[i] != '\n' {
+				out = append(out, i)
+			}
+		}
+		return out
+	}
 	var seg segmenter.Segmenter
 	if seg.InitWithString(s) != nil {
 		for i := range s {
@@ -111,6 +121,15 @@ func Graphemes(s string) []int {
 		out = append(out, g.OffsetInBytes+g.LengthInBytes)
 	}
 	return out
+}
+
+func ascii(s string) bool {
+	for i := range len(s) {
+		if s[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
 }
 
 // Next returns the first grapheme boundary of s after byte offset i, or
@@ -574,38 +593,43 @@ func (sh *Shaper) shape(s string, size float64, f Font, base Direction) *Line {
 	}
 
 	x := 0.0
+	// The x extent of the cluster starting at each rune. Runs do not share
+	// runes.
+	type extent struct {
+		x0, x1 float64
+		ok     bool
+	}
+	spans := make([]extent, len(runes))
 	for _, idx := range order {
 		r := out[idx]
 		fc := fam.lookup(r.out.Face).at(size)
 		rtl := r.level%2 == 1
-		span := map[int][2]float64{}
 		glyphs := make([]ggtext.ShapedGlyph, 0, len(r.out.Glyphs))
 		for _, gl := range r.out.Glyphs {
 			adv := f26(gl.XAdvance)
 			glyphs = append(glyphs, ggtext.ShapedGlyph{GID: ggtext.GlyphID(gl.GlyphID), Face: fc, Cluster: gl.ClusterIndex, X: x + f26(gl.XOffset), Y: -f26(gl.YOffset), XAdvance: adv})
-			s, ok := span[gl.ClusterIndex]
-			if !ok {
-				s = [2]float64{x, x + adv}
+			s := &spans[gl.ClusterIndex]
+			if !s.ok {
+				*s = extent{x, x + adv, true}
 			}
-			span[gl.ClusterIndex] = [2]float64{min(s[0], x), max(s[1], x+adv)}
+			s.x0, s.x1 = min(s.x0, x), max(s.x1, x+adv)
 			x += adv
 		}
 		l.runs = append(l.runs, glyphRun{fc, glyphs})
 		// A cluster covering several graphemes (a ligature) shares its
 		// width among them in reading order.
-		starts := make([]int, 0, len(span))
-		for c := range span {
-			starts = append(starts, c)
-		}
-		slices.Sort(starts)
-		for k, cs := range starts {
-			ce := r.end
-			if k+1 < len(starts) {
-				ce = starts[k+1]
+		for cs := r.start; cs < r.end; {
+			if !spans[cs].ok {
+				cs++
+				continue
+			}
+			ce := cs + 1
+			for ce < r.end && !spans[ce].ok {
+				ce++
 			}
 			first, last := grapheme[cs], grapheme[ce-1]
 			n := float64(last - first + 1)
-			x0, x1 := span[cs][0], span[cs][1]
+			x0, x1 := spans[cs].x0, spans[cs].x1
 			w := (x1 - x0) / n
 			for gi := first; gi <= last; gi++ {
 				a := x0 + w*float64(gi-first)
@@ -615,6 +639,7 @@ func (sh *Shaper) shape(s string, size float64, f Font, base Direction) *Line {
 				u := &l.units[gi]
 				u.x0, u.x1, u.rtl, u.level = min(u.x0, a), max(u.x1, a+w), rtl, r.level
 			}
+			cs = ce
 		}
 	}
 	l.width = x
@@ -761,13 +786,10 @@ func (l *Line) RenderInto(dst *image.RGBA, x, y float64, c color.Color) {
 
 // rasterize draws the line into new w × h pixels.
 func (l *Line) rasterize(w, h int, x, y float64, c color.Color) []byte {
-	dc := gg.NewContext(w, h)
-	// Vector mode skips gg's glyph-mask accelerators, so the result does
-	// not depend on a GPU registered by the host.
-	dc.SetTextMode(gg.TextModeVector)
-	dc.SetColor(c)
+	pix := make([]byte, 4*w*h)
+	p := newPainter(pix, w, h, c)
 	for _, r := range l.runs {
-		dc.DrawShapedGlyphs(r.glyphs, r.face, x, y)
+		p.draw(r, x, y)
 	}
-	return dc.Image().(*image.RGBA).Pix
+	return pix
 }
